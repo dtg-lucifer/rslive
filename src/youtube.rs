@@ -210,7 +210,7 @@ pub fn spawn_chat_worker(
 ) {
     tokio::spawn(async move {
         let http = reqwest::Client::builder()
-            .user_agent("yt-chat-tui/0.1.0")
+            .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(20))
             .build()
             .expect("reqwest client");

@@ -1,4 +1,4 @@
-# yt-chat-tui
+# rslive
 
 A minimalist, transparent, Vim-keybound **YouTube Live Chat TUI** built in Rust (`ratatui` + `tokio`).
 
@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/instal
 ```
 
 The installer automatically picks the right artifact for your system:
-- **Debian / Ubuntu-based distros** (`x86_64` / `arm64`): downloads and installs the `.deb` package (`yt-chat-tui_<version>_<amd64|arm64>.deb`) via `dpkg` (installs `/usr/bin/rslive`).
+- **Debian / Ubuntu-based distros** (`x86_64` / `arm64`): downloads and installs the `.deb` package (`rslive_<version>_<amd64|arm64>.deb`) via `dpkg` (installs `/usr/bin/rslive`).
 - **Other Linux distros** (Arch, Fedora, openSUSE, etc.) or custom `--dir` / `INSTALL_DIR`: downloads the `.tar.gz` binary archive and installs the binary as `$INSTALL_DIR/rslive` (defaults to `/usr/bin/rslive`).
 
 Optional installer overrides:
@@ -66,7 +66,7 @@ Optional installer overrides:
   ```
 - **Install a specific release version**:
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.sh | YT_CHAT_TUI_VERSION="v0.1.0" bash
+  curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.sh | RSLIVE_VERSION="v1.1.0" bash
   ```
 
 ### Manual Release Download (Linux)
@@ -75,12 +75,12 @@ Download the artifact for your system from the [Releases](https://github.com/dtg
 
 - **Debian / Ubuntu (`.deb`):**
   ```bash
-  sudo apt install ./yt-chat-tui_*_amd64.deb   # or _arm64.deb
+  sudo apt install ./rslive_*_amd64.deb   # or _arm64.deb
   ```
 - **Generic Linux (`.tar.gz`):**
   ```bash
-  tar -xzf yt-chat-tui-v*-linux-*.tar.gz
-  sudo install -m 0755 yt-chat-tui /usr/bin/rslive
+  tar -xzf rslive-v*-linux-*.tar.gz
+  sudo install -m 0755 rslive /usr/bin/rslive
   ```
 
 ### Build from source
@@ -95,10 +95,10 @@ cd yt-rschat
 cargo build --release
 ```
 
-The compiled binary will be at `./target/release/yt-chat-tui`. To install it onto your `$PATH` as `rslive`:
+The compiled binary will be at `./target/release/rslive`. To install it onto your `$PATH` as `rslive`:
 
 ```bash
-sudo install -m 0755 ./target/release/yt-chat-tui /usr/bin/rslive
+sudo install -m 0755 ./target/release/rslive /usr/bin/rslive
 ```
 
 ---
@@ -110,12 +110,12 @@ For **Normal mode** (sending replies, deleting/moderating messages, auto-detecti
 
 1. **Create a project & enable the API**
    - Open [Google Cloud Console](https://console.cloud.google.com/).
-   - Click the project selector at the top left → **New Project** (e.g. `yt-chat-tui`) → **Create**.
+   - Click the project selector at the top left → **New Project** (e.g. `rslive`) → **Create**.
    - Go to **APIs & Services → Library**, search for **YouTube Data API v3**, and click **Enable**.
 
 2. **Configure Google Auth Platform (OAuth Consent Screen)**
    - In the left sidebar, open **Google Auth platform** (or **APIs & Services → OAuth consent screen**) and click **Get Started** if prompted.
-   - **App Information**: Enter `yt-chat-tui` and pick your Gmail as support email → **Next**.
+   - **App Information**: Enter `rslive` and pick your Gmail as support email → **Next**.
    - **Audience**: Choose **External** → **Next**. *(Personal Gmail accounts leave the app in Testing mode, which is private to your test users—no app verification needed.)*
    - **Contact Information**: Enter your Gmail → **Next**, agree to the policy → **Create**.
    - **Add yourself as a Test User**: Open **Audience** in the left menu → **Test users** → **+ Add users** → add your Gmail → **Save**.
@@ -124,14 +124,14 @@ For **Normal mode** (sending replies, deleting/moderating messages, auto-detecti
 3. **Create & download `secret.json`**
    - Open **Clients** (or **APIs & Services → Credentials → + Create Credentials → OAuth client ID**).
    - Set **Application type** to **Desktop app**.
-   - Name it (e.g. `yt-chat-tui-desktop`) → **Create**.
+   - Name it (e.g. `rslive-desktop`) → **Create**.
    - Click **Download JSON** and save it as `secret.json` in `~/.config/rslive/secret.json` (or `./secret.json`, or in the same directory as the `rslive` binary):
      ```bash
      mkdir -p ~/.config/rslive
      mv ~/Downloads/client_secret_*.json ~/.config/rslive/secret.json
      ```
 
-On your first Normal-mode launch, `yt-chat-tui` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions) in the same directory as `secret.json`. Both `secret.json` and `.token.json` are gitignored.
+On your first Normal-mode launch, `rslive` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions) in the same directory as `secret.json`. Both `secret.json` and `.token.json` are gitignored.
 
 *(Note: If you put `{"api_key": "YOUR_KEY"}` in `secret.json` instead of OAuth, reading works without a browser login, while sending/deleting/banning remain disabled because YouTube requires OAuth for write actions.)*
 

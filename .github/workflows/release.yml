@@ -146,37 +146,49 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           DEB_ARCH: ${{ matrix.deb_arch }}
         run: |
-          BIN_PATH="target/${{ matrix.target }}/release/yt-chat-tui"
+          PKG_NAME="$(python3 - <<'EOF'
+          import re
+          with open("Cargo.toml", "r", encoding="utf-8") as f:
+              text = f.read()
+          pkg = re.search(r'(?ms)^\[package\]\s*\n(.*?)(?:^\[|\Z)', text)
+          m = pkg and re.search(r'(?m)^name\s*=\s*"([^"]+)"', pkg.group(1))
+          if not m:
+              raise SystemExit("Failed to find package name in Cargo.toml")
+          print(m.group(1))
+          EOF
+          )"
+          BIN_PATH="target/${{ matrix.target }}/release/${PKG_NAME}"
           ${{ matrix.strip_cmd }} "${BIN_PATH}"
           mkdir -p dist staging
-          cp "${BIN_PATH}" staging/yt-chat-tui
-          chmod 0755 staging/yt-chat-tui
-          ARCHIVE="yt-chat-tui-v${VERSION}-linux-${{ matrix.arch }}.tar.gz"
-          tar -C staging -czf "dist/${ARCHIVE}" yt-chat-tui
+          cp "${BIN_PATH}" staging/rslive
+          chmod 0755 staging/rslive
+          ARCHIVE="rslive-v${VERSION}-linux-${{ matrix.arch }}.tar.gz"
+          tar -C staging -czf "dist/${ARCHIVE}" rslive
 
           DEB_VERSION="$(printf '%s' "${VERSION}" | sed 's/-/~/g')"
           DEB_ROOT="deb_pkg"
           rm -rf "${DEB_ROOT}"
           mkdir -p "${DEB_ROOT}/DEBIAN" "${DEB_ROOT}/usr/bin"
-          cp staging/yt-chat-tui "${DEB_ROOT}/usr/bin/rslive"
+          cp staging/rslive "${DEB_ROOT}/usr/bin/rslive"
           chmod 0755 "${DEB_ROOT}/usr/bin/rslive"
           INSTALLED_SIZE="$(du -sk "${DEB_ROOT}/usr" | cut -f1)"
           cat > "${DEB_ROOT}/DEBIAN/control" <<EOF
-          Package: yt-chat-tui
+          Package: rslive
           Version: ${DEB_VERSION}
           Section: utils
           Priority: optional
           Architecture: ${DEB_ARCH}
           Installed-Size: ${INSTALLED_SIZE}
           Maintainer: dtg-lucifer <noreply@github.com>
-          Provides: rslive
+          Replaces: yt-chat-tui
+          Conflicts: yt-chat-tui
           Depends: libc6
           Suggests: libnotify-bin
           Description: Minimalist, Vim-keybound YouTube Live Chat TUI
-           A minimalist, transparent, Vim-keybound YouTube Live Chat TUI built in Rust (installed as rslive).
+           A minimalist, transparent, Vim-keybound YouTube Live Chat TUI built in Rust.
           EOF
           chmod 0644 "${DEB_ROOT}/DEBIAN/control"
-          DEB_FILE="yt-chat-tui_${VERSION}_${DEB_ARCH}.deb"
+          DEB_FILE="rslive_${VERSION}_${DEB_ARCH}.deb"
           dpkg-deb --root-owner-group --build "${DEB_ROOT}" "dist/${DEB_FILE}"
           ls -lh dist/
 
@@ -207,6 +219,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: yt-chat-tui ${{ needs.prepare.outputs.tag }}
+          name: rslive ${{ needs.prepare.outputs.tag }}
           generate_release_notes: true
           files: dist/*

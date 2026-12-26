@@ -680,7 +680,7 @@ mod tests {
     #[ignore = "hits live YouTube endpoint"]
     async fn live_innertube_smoke() {
         let http = reqwest::Client::builder()
-            .user_agent("yt-chat-tui/0.1.0")
+            .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
             .build()
             .unwrap();
         let vid = resolve_innertube_video_id(&http, "https://www.youtube.com/@LofiGirl/live")

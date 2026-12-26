@@ -1,17 +1,17 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="${YT_CHAT_TUI_REPO:-dtg-lucifer/yt-rschat}"
-ASSET_NAME="yt-chat-tui"
+REPO="${RSLIVE_REPO:-${YT_CHAT_TUI_REPO:-dtg-lucifer/yt-rschat}}"
+ASSET_NAME="rslive"
 BIN_NAME="rslive"
 DEFAULT_INSTALL_DIR="/usr/bin"
 INSTALL_DIR="${INSTALL_DIR:-$DEFAULT_INSTALL_DIR}"
-VERSION="${YT_CHAT_TUI_VERSION:-latest}"
+VERSION="${RSLIVE_VERSION:-${YT_CHAT_TUI_VERSION:-latest}}"
 FORCE_TARBALL=0
 
 usage() {
   cat <<EOF
-Install ${ASSET_NAME} (as '${BIN_NAME}') from GitHub Releases (Linux only).
+Install ${BIN_NAME} from GitHub Releases (Linux only).
 
 Automatically detects your architecture (x86_64 / aarch64) and distribution:
   - On Debian/Ubuntu-based systems (with default /usr/bin target), installs the .deb package.
@@ -21,15 +21,15 @@ Usage:
   install.sh [--version <tag>] [--dir <install_dir>] [--tarball]
 
 Options:
-  -v, --version <tag>   Release tag to install (e.g. v0.1.0). Defaults to latest.
+  -v, --version <tag>   Release tag to install (e.g. v1.1.0). Defaults to latest.
   -d, --dir <dir>       Target directory in PATH. Defaults to /usr/bin.
   -t, --tarball         Force .tar.gz binary install instead of .deb on Debian-based systems.
   -h, --help            Show this help message.
 
 Environment variables:
-  YT_CHAT_TUI_VERSION   Same as --version
+  RSLIVE_VERSION        Same as --version (legacy alias: YT_CHAT_TUI_VERSION)
   INSTALL_DIR           Same as --dir
-  YT_CHAT_TUI_REPO      GitHub repository (default: ${REPO})
+  RSLIVE_REPO           GitHub repository (default: ${REPO})
 EOF
 }
 
@@ -154,12 +154,14 @@ install_tarball() {
   verify_checksum "${archive}"
 
   tar -xzf "${TMP_DIR}/${archive}" -C "${TMP_DIR}"
-  if [ -f "${TMP_DIR}/${ASSET_NAME}" ]; then
-    src_bin="${TMP_DIR}/${ASSET_NAME}"
-  elif [ -f "${TMP_DIR}/${BIN_NAME}" ]; then
+  if [ -f "${TMP_DIR}/${BIN_NAME}" ]; then
     src_bin="${TMP_DIR}/${BIN_NAME}"
+  elif [ -f "${TMP_DIR}/${ASSET_NAME}" ]; then
+    src_bin="${TMP_DIR}/${ASSET_NAME}"
+  elif [ -f "${TMP_DIR}/yt-chat-tui" ]; then
+    src_bin="${TMP_DIR}/yt-chat-tui"
   else
-    echo "Error: expected binary '${ASSET_NAME}' (or '${BIN_NAME}') not found in archive." >&2
+    echo "Error: expected binary '${BIN_NAME}' not found in archive." >&2
     exit 1
   fi
 

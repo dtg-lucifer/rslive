@@ -1963,6 +1963,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "rslive"
+version = "1.2.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "clap",
+ "rand 0.9.5",
+ "ratatui",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "unicode-width",
+ "url",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3198,25 +3217,6 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
-]
-
-[[package]]
-name = "yt-chat-tui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "chrono",
- "clap",
- "rand 0.9.5",
- "ratatui",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "unicode-width",
- "url",
 ]
 
 [[package]]

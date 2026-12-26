@@ -26,7 +26,7 @@ use crate::youtube::{ModCommand, WorkerEvent, spawn_chat_worker};
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "yt-chat-tui",
+    name = "rslive",
     version,
     about = "Minimalist, Vim-keybound YouTube Live Chat TUI"
 )]
@@ -532,7 +532,7 @@ fn send_desktop_notification(summary: &str, body: &str) {
     let body = body.to_string();
     tokio::spawn(async move {
         let _ = tokio::process::Command::new("notify-send")
-            .args(["-a", "yt-chat-tui", &summary, &body])
+            .args(["-a", "rslive", &summary, &body])
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())

@@ -128,7 +128,7 @@ impl AuthManager {
         })?;
 
         let http = reqwest::Client::builder()
-            .user_agent("yt-chat-tui/0.1.0")
+            .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
             .build()?;
 
         if let Some(api_key) = parsed.api_key.or(parsed.key) {
@@ -435,7 +435,7 @@ async fn wait_for_callback(listener: &TcpListener, expected_state: &str) -> Resu
         let html = "<!doctype html><html><body style='background:#0f0f0f;color:#e9e9e9;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'>\
             <div style='text-align:center;border:1px solid #2c2c2c;padding:28px 36px;border-radius:10px;background:#181818'>\
             <h2 style='margin:0 0 8px 0;color:#7bd88f'>Authenticated</h2>\
-            <p style='margin:0;color:#9a9a9a'>You can close this tab and return to yt-chat-tui.</p>\
+            <p style='margin:0;color:#9a9a9a'>You can close this tab and return to rslive.</p>\
             </div></body></html>";
         let resp = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
