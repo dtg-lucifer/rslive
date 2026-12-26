@@ -1,0 +1,220 @@
+# yt-chat-tui
+
+A minimalist, transparent, Vim-keybound **YouTube Live Chat TUI** built in Rust (`ratatui` + `tokio`).
+
+Designed for streamers and terminal power users who want a clean, clutter-free live chat overlay that sits comfortably in a transparent terminal window—with **Space** to pause/resume scrolling, full Vim navigation, live moderation/replies, mention toasts, and a strict **200-message** in-memory cap.
+
+---
+
+## Live Chat Format & Visuals
+
+Messages render on a fully transparent terminal canvas (`Color::Reset`) using a clean `TIMESTAMP @USERNAME ➝ MESSAGE` layout in **12-hour** local time:
+
+```text
+ building a youtube tui in rust  thesolodevpiush      14/m  4.3K watching  128 msgs  ● LIVE
+────────────────────────────────────────────────────────────────────────────────────────────
+ 📌 Answering questions about Rust & Neovim  (M unpin)
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│  SUPER CHAT   $10.00  @bigfan ➝ keep going with the stream!                              │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+                                                  ┌─ @ MENTION  @alice ────────────────────┐
+ 08:14 PM @moduser  MOD  ➝ welcome everyone!      │ hey @thesolodevpiush what theme is this │
+ ┃ 08:15 PM @alice  ?  ➝ what crate is this?      └────────────────────────────────────────┘
+ ┃ 08:16 PM @fan  @  ➝ hey @thesolodevpiush check this out!
+ 08:17 PM @bob ➝ just vibing 🔥
+ ┃ 08:18 PM @member ★ became a new member
+────────────────────────────────────────────────────────────────────────────────────────────
+ Space pause  j/k scroll  J/K select  m reply  Q/s/w filters  / search  ? settings  q quit
+```
+
+### Visual Highlights (Normal Mode)
+- **Questions (`?`)**: Highlighted with a crisp bright-blue blockquote left border (`┃`) for instant scanning without messy row backgrounds.
+- **Mentions (`@`)**: Highlighted with an orange left border (`┃`), an orange `@` badge, and a 6-second floating `@ MENTION` toast in the top-right corner.
+- **Super Chats / Stickers / Memberships**: Left-accented `┃` cards (`GOLD` / `CYAN` / `GREEN`) plus a bordered sticky alert banner at the top for 25 seconds.
+- **Badges & Colors**: Deterministic per-author handle colors and compact `OWNER`, `MOD`, `MEMBER`, and `✓` badges.
+- **Memory Bound**: Retains at most the latest **200 messages** in memory (`messages` and `paused_queue` both evict older items automatically).
+
+---
+
+## Two Modes
+
+| Mode | Auth Required | Features |
+| --- | --- | --- |
+| **Normal mode** (default) | `secret.json` (Google OAuth / API key) | Full streamer toolkit: mentions, toasts, question borders, `Q`/`s`/`w` filters, `m` reply, `x`/`dd` delete, `T` timeout, `B` ban, `M` pin, `D`/`A` alerts, `?` live settings popup, `config.json` live reload, `--log` JSONL export |
+| **InnerTube mode** (`--innertube`) | **None** (zero-config, like `pytchat-ng`) | Pure read-only chat viewer with Vim navigation, pause/resume, search, and URL switching; all streamer/moderation tools disabled |
+
+---
+
+## Installation
+
+### Prerequisites
+- [Rust](https://rustup.rs/) (edition 2024 / `rustc 1.88+`)
+- *(Optional, Linux)* `notify-send` (`libnotify`) if you want desktop notifications via `--notify-mention` / `--notify-superchat`
+
+### Build from source
+
+```bash
+git clone https://github.com/<your-username>/yt-chat-tui.git
+cd yt-chat-tui
+cargo build --release
+```
+
+The compiled binary will be at `./target/release/yt-chat-tui`. To install it onto your `$PATH`:
+
+```bash
+cargo install --path .
+```
+
+---
+
+## Getting Your Google `secret.json` (for Normal Mode)
+
+If you only want to read public chat with zero setup, skip this section and run with `--innertube`.
+For **Normal mode** (sending replies, deleting/moderating messages, auto-detecting your channel handle, and all streamer tools), create a Desktop OAuth Client ID once:
+
+1. **Create a project & enable the API**
+   - Open [Google Cloud Console](https://console.cloud.google.com/).
+   - Click the project selector at the top left → **New Project** (e.g. `yt-chat-tui`) → **Create**.
+   - Go to **APIs & Services → Library**, search for **YouTube Data API v3**, and click **Enable**.
+
+2. **Configure Google Auth Platform (OAuth Consent Screen)**
+   - In the left sidebar, open **Google Auth platform** (or **APIs & Services → OAuth consent screen**) and click **Get Started** if prompted.
+   - **App Information**: Enter `yt-chat-tui` and pick your Gmail as support email → **Next**.
+   - **Audience**: Choose **External** → **Next**. *(Personal Gmail accounts leave the app in Testing mode, which is private to your test users—no app verification needed.)*
+   - **Contact Information**: Enter your Gmail → **Next**, agree to the policy → **Create**.
+   - **Add yourself as a Test User**: Open **Audience** in the left menu → **Test users** → **+ Add users** → add your Gmail → **Save**.
+   - **Add Scope**: Open **Data Access** → **Add or remove scopes** → search `youtube.force-ssl` → check `.../auth/youtube.force-ssl` → **Update** → **Save**.
+
+3. **Create & download `secret.json`**
+   - Open **Clients** (or **APIs & Services → Credentials → + Create Credentials → OAuth client ID**).
+   - Set **Application type** to **Desktop app**.
+   - Name it (e.g. `yt-chat-tui-desktop`) → **Create**.
+   - Click **Download JSON** and save it to the project root (or `~/.config/yt-chat-tui/secret.json`) as `secret.json`:
+     ```bash
+     mv ~/Downloads/client_secret_*.json ./secret.json
+     ```
+
+On your first Normal-mode launch, `yt-chat-tui` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions). Both `secret.json` and `.token.json` are gitignored.
+
+*(Note: If you put `{"api_key": "YOUR_KEY"}` in `secret.json` instead of OAuth, reading works without a browser login, while sending/deleting/banning remain disabled because YouTube requires OAuth for write actions.)*
+
+---
+
+## Usage
+
+### Normal mode (with `secret.json`)
+
+```bash
+yt-chat-tui --url "https://www.youtube.com/watch?v=VIDEO_ID"
+```
+
+With optional streamer flags:
+
+```bash
+yt-chat-tui \
+  --url "https://www.youtube.com/@yourhandle/live" \
+  --mention "@myname,myname" \
+  --ignore-users nightbot,streamelements \
+  --notify-mention \
+  --bell \
+  --log ./stream-chat.jsonl
+```
+
+### Zero-config read-only mode (`--innertube`)
+
+```bash
+yt-chat-tui --innertube --url "https://www.youtube.com/watch?v=VIDEO_ID"
+```
+
+Accepted `--url` inputs: `watch?v=...`, `youtu.be/...`, `/live/...`, `/shorts/...`, `/embed/...`, `@handle/live`, or a bare 11-character video ID.
+
+### CLI Options
+
+| Flag | Description |
+| --- | --- |
+| `-u, --url <URL>` | YouTube live stream URL or 11-char video ID |
+| `-s, --secret <PATH>` | Path to Google Cloud `secret.json` (defaults to `./secret.json` or `~/.config/yt-chat-tui/secret.json`) |
+| `-t, --token <PATH>` | Path to cached OAuth token JSON (defaults to `./.token.json`) |
+| `-c, --config <PATH>` | Path to persistent `config.json` (Normal mode) |
+| `--innertube` | Zero-config read-only InnerTube mode (disables all streamer/auth tools) |
+| `--history <N>` | Max retained chat messages in memory (default & cap: `200`) |
+| `--mention <NAME>` | *(Normal mode)* Highlight & toast messages mentioning these handles/names |
+| `--ignore-users <LIST>` | *(Normal mode)* Comma-separated usernames/bots to hide |
+| `--pin <TEXT>` | *(Normal mode)* Initial pinned note shown at the top of chat |
+| `--log <PATH>` | *(Normal mode)* Append incoming messages as JSONL to disk without holding them in RAM |
+| `--notify-mention` | *(Normal mode)* Send desktop notifications (`notify-send`) on mentions |
+| `--notify-superchat` | *(Normal mode)* Send desktop notifications on Super Chats & new members |
+| `--bell` | *(Normal mode)* Emit terminal bell (`\x07`) on mentions or paid/member events |
+
+---
+
+## Keybindings
+
+### Core Vim Navigation (Both Modes)
+
+| Key | Action |
+| --- | --- |
+| `Space` | **Pause / resume** live chat scrolling (incoming messages queue as `+N` without shifting the viewport) |
+| `j` / `k` or `↓` / `↑` | Scroll down / up (auto-pauses on scroll up; supports count prefixes like `10j`) |
+| `Ctrl-d` / `Ctrl-u` | Scroll half page down / up |
+| `Ctrl-f` / `Ctrl-b` | Scroll full page down / up |
+| `gg` / `G` | Jump to top / jump to bottom & resume live tailing |
+| `/` then `n` / `N` | Search messages & jump to next / previous match |
+| `f` | Toggle search filter-only mode |
+| `Esc` | Clear search, filters, selection, and dismiss mention toast |
+| `t` / `b` | Toggle timestamps / role badges |
+| `i` or `o` | Open URL prompt to connect or switch streams |
+| `c` / `r` | Clear chat / reconnect |
+| `?` | Open **Settings** popup (Normal mode) or **Keybindings** (`--innertube` mode) |
+| `q` / `Ctrl-c` | Quit |
+
+### Streamer Tools (Normal Mode Only)
+
+| Key | Action |
+| --- | --- |
+| `J` / `K` | Move `▸` selection cursor to next / previous message |
+| `m` | Compose & send a chat message (pre-fills `@user ` when a message is selected) |
+| `x` or `dd` | Delete the selected message |
+| `T` | Timeout the selected author for 5 minutes |
+| `B` | Permanently ban the selected author (`[y/N]` confirmation) |
+| `M` | Pin / unpin the selected message (or enter a custom note) at the top |
+| `Q` | Toggle **Questions-only** filter |
+| `s` | Toggle **Super Chats & Members only** filter |
+| `w` | Toggle **Clean / Top Chat** filter (hides 1–2 char & duplicate spam) |
+| `X` | Hide the selected user for this session |
+| `D` / `A` | Toggle desktop notifications / terminal bell alerts |
+
+### Settings Popup (`?` in Normal Mode)
+
+- `j` / `k` or `↓` / `↑`, `gg` / `G`: Navigate settings
+- `Space` / `Enter` / `l` / `h`: Toggle the selected setting (or add mention / clear ignored users / clear pin)
+- `Tab`: Switch between **Settings** and **Keybindings** tabs
+- `?` / `Esc` / `q`: Close popup
+
+---
+
+## Persistent Configuration (`config.json`)
+
+In Normal mode, settings are stored in `config.json` (in the working directory when `./config.json` or `./secret.json` exists, otherwise `~/.config/yt-chat-tui/config.json`, or `--config <PATH>`).
+
+- Every runtime change in the TUI (`t`, `b`, `Q`, `s`, `w`, `M`, `X`, `D`, `A`, settings popup toggles, and last connected URL) is automatically saved to `config.json`.
+- Edits made directly to `config.json` on disk are automatically **live-reloaded** into the running TUI every 500ms.
+
+```json
+{
+  "mentions": ["thesolodevpiush", "@thesolodevpiush"],
+  "ignored_users": ["nightbot"],
+  "pinned_banner": null,
+  "show_timestamps": true,
+  "show_badges": true,
+  "clean_chat": false,
+  "highlight_questions": true,
+  "questions_only": false,
+  "events_only": false,
+  "notify_mentions": false,
+  "notify_superchats": false,
+  "bell_enabled": false,
+  "toast_on_mention": true,
+  "last_url": "https://www.youtube.com/watch?v=VIDEO_ID"
+}
+```

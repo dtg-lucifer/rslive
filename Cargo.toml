@@ -1,0 +1,20 @@
+[package]
+name = "yt-chat-tui"
+version = "0.1.0"
+edition = "2024"
+description = "Minimalist, Vim-keybound YouTube Live Chat TUI"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+rand = "0.9"
+ratatui = { version = "0.30", features = ["crossterm_0_29"] }
+reqwest = { version = "0.13", features = ["json", "form", "query", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
+unicode-width = "0.2"
+url = "2"
