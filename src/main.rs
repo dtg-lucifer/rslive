@@ -35,15 +35,15 @@ struct Cli {
     #[arg(short, long)]
     url: Option<String>,
 
-    /// Path to Google Cloud secret.json (defaults to ./secret.json; required in normal mode)
+    /// Path to Google Cloud secret.json (defaults to ./secret.json, <exe_dir>/secret.json, or ~/.config/rslive/secret.json)
     #[arg(short, long)]
     secret: Option<PathBuf>,
 
-    /// Path to cached OAuth token JSON (defaults to ./.token.json)
+    /// Path to cached OAuth token JSON (defaults to .token.json in the same directory as secret.json)
     #[arg(short, long)]
     token: Option<PathBuf>,
 
-    /// Path to persistent config JSON (Normal mode; defaults to ./config.json or ~/.config/yt-chat-tui/config.json)
+    /// Path to persistent config JSON (Normal mode; defaults to ./config.json, <exe_dir>/config.json, or ~/.config/rslive/config.json)
     #[arg(short, long)]
     config: Option<PathBuf>,
 

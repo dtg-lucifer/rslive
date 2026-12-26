@@ -47,22 +47,58 @@ Messages render on a fully transparent terminal canvas (`Color::Reset`) using a 
 
 ## Installation
 
-### Prerequisites
-- [Rust](https://rustup.rs/) (edition 2024 / `rustc 1.88+`)
-- *(Optional, Linux)* `notify-send` (`libnotify`) if you want desktop notifications via `--notify-mention` / `--notify-superchat`
+### Quick Install (Linux)
+
+Run the install script with `curl` to pull the latest Linux release, verify its SHA-256 checksum, and install it as `rslive` in `/usr/bin`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.sh | bash
+```
+
+The installer automatically picks the right artifact for your system:
+- **Debian / Ubuntu-based distros** (`x86_64` / `arm64`): downloads and installs the `.deb` package (`yt-chat-tui_<version>_<amd64|arm64>.deb`) via `dpkg` (installs `/usr/bin/rslive`).
+- **Other Linux distros** (Arch, Fedora, openSUSE, etc.) or custom `--dir` / `INSTALL_DIR`: downloads the `.tar.gz` binary archive and installs the binary as `$INSTALL_DIR/rslive` (defaults to `/usr/bin/rslive`).
+
+Optional installer overrides:
+- **Install without `sudo` into a custom directory** (ensure the directory is in your `$PATH`):
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.sh | INSTALL_DIR="$HOME/.local/bin" bash
+  ```
+- **Install a specific release version**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.sh | YT_CHAT_TUI_VERSION="v0.1.0" bash
+  ```
+
+### Manual Release Download (Linux)
+
+Download the artifact for your system from the [Releases](https://github.com/dtg-lucifer/yt-rschat/releases) page:
+
+- **Debian / Ubuntu (`.deb`):**
+  ```bash
+  sudo apt install ./yt-chat-tui_*_amd64.deb   # or _arm64.deb
+  ```
+- **Generic Linux (`.tar.gz`):**
+  ```bash
+  tar -xzf yt-chat-tui-v*-linux-*.tar.gz
+  sudo install -m 0755 yt-chat-tui /usr/bin/rslive
+  ```
 
 ### Build from source
 
+**Prerequisites:**
+- [Rust](https://rustup.rs/) (edition 2024 / `rustc 1.88+`)
+- *(Optional, Linux)* `notify-send` (`libnotify`) if you want desktop notifications via `--notify-mention` / `--notify-superchat`
+
 ```bash
-git clone https://github.com/<your-username>/yt-chat-tui.git
-cd yt-chat-tui
+git clone https://github.com/dtg-lucifer/yt-rschat.git
+cd yt-rschat
 cargo build --release
 ```
 
-The compiled binary will be at `./target/release/yt-chat-tui`. To install it onto your `$PATH`:
+The compiled binary will be at `./target/release/yt-chat-tui`. To install it onto your `$PATH` as `rslive`:
 
 ```bash
-cargo install --path .
+sudo install -m 0755 ./target/release/yt-chat-tui /usr/bin/rslive
 ```
 
 ---
@@ -89,12 +125,13 @@ For **Normal mode** (sending replies, deleting/moderating messages, auto-detecti
    - Open **Clients** (or **APIs & Services → Credentials → + Create Credentials → OAuth client ID**).
    - Set **Application type** to **Desktop app**.
    - Name it (e.g. `yt-chat-tui-desktop`) → **Create**.
-   - Click **Download JSON** and save it to the project root (or `~/.config/yt-chat-tui/secret.json`) as `secret.json`:
+   - Click **Download JSON** and save it as `secret.json` in `~/.config/rslive/secret.json` (or `./secret.json`, or in the same directory as the `rslive` binary):
      ```bash
-     mv ~/Downloads/client_secret_*.json ./secret.json
+     mkdir -p ~/.config/rslive
+     mv ~/Downloads/client_secret_*.json ~/.config/rslive/secret.json
      ```
 
-On your first Normal-mode launch, `yt-chat-tui` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions). Both `secret.json` and `.token.json` are gitignored.
+On your first Normal-mode launch, `yt-chat-tui` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions) in the same directory as `secret.json`. Both `secret.json` and `.token.json` are gitignored.
 
 *(Note: If you put `{"api_key": "YOUR_KEY"}` in `secret.json` instead of OAuth, reading works without a browser login, while sending/deleting/banning remain disabled because YouTube requires OAuth for write actions.)*
 
@@ -105,13 +142,13 @@ On your first Normal-mode launch, `yt-chat-tui` opens your browser once for Goog
 ### Normal mode (with `secret.json`)
 
 ```bash
-yt-chat-tui --url "https://www.youtube.com/watch?v=VIDEO_ID"
+rslive --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 With optional streamer flags:
 
 ```bash
-yt-chat-tui \
+rslive \
   --url "https://www.youtube.com/@yourhandle/live" \
   --mention "@myname,myname" \
   --ignore-users nightbot,streamelements \
@@ -123,7 +160,7 @@ yt-chat-tui \
 ### Zero-config read-only mode (`--innertube`)
 
 ```bash
-yt-chat-tui --innertube --url "https://www.youtube.com/watch?v=VIDEO_ID"
+rslive --innertube --url "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
 Accepted `--url` inputs: `watch?v=...`, `youtu.be/...`, `/live/...`, `/shorts/...`, `/embed/...`, `@handle/live`, or a bare 11-character video ID.
@@ -133,9 +170,9 @@ Accepted `--url` inputs: `watch?v=...`, `youtu.be/...`, `/live/...`, `/shorts/..
 | Flag | Description |
 | --- | --- |
 | `-u, --url <URL>` | YouTube live stream URL or 11-char video ID |
-| `-s, --secret <PATH>` | Path to Google Cloud `secret.json` (defaults to `./secret.json` or `~/.config/yt-chat-tui/secret.json`) |
-| `-t, --token <PATH>` | Path to cached OAuth token JSON (defaults to `./.token.json`) |
-| `-c, --config <PATH>` | Path to persistent `config.json` (Normal mode) |
+| `-s, --secret <PATH>` | Path to Google Cloud `secret.json` (defaults to `./secret.json`, `<binary-dir>/secret.json`, or `$HOME/.config/rslive/secret.json`) |
+| `-t, --token <PATH>` | Path to cached OAuth token JSON (defaults to `.token.json` in the same directory as `secret.json`) |
+| `-c, --config <PATH>` | Path to persistent `config.json` (Normal mode; defaults to `./config.json`, `<binary-dir>/config.json`, or `$HOME/.config/rslive/config.json`) |
 | `--innertube` | Zero-config read-only InnerTube mode (disables all streamer/auth tools) |
 | `--history <N>` | Max retained chat messages in memory (default & cap: `200`) |
 | `--mention <NAME>` | *(Normal mode)* Highlight & toast messages mentioning these handles/names |
@@ -195,7 +232,7 @@ Accepted `--url` inputs: `watch?v=...`, `youtu.be/...`, `/live/...`, `/shorts/..
 
 ## Persistent Configuration (`config.json`)
 
-In Normal mode, settings are stored in `config.json` (in the working directory when `./config.json` or `./secret.json` exists, otherwise `~/.config/yt-chat-tui/config.json`, or `--config <PATH>`).
+In Normal mode, settings are stored in `config.json` (checked in order: `--config <PATH>`, `./config.json` when `./config.json` or `./secret.json` exists, `<binary-dir>/config.json`, `$HOME/.config/rslive/config.json`, with `~/.config/yt-chat-tui/config.json` as legacy fallback; newly created configs default to `$HOME/.config/rslive/config.json`).
 
 - Every runtime change in the TUI (`t`, `b`, `Q`, `s`, `w`, `M`, `X`, `D`, `A`, settings popup toggles, and last connected URL) is automatically saved to `config.json`.
 - Edits made directly to `config.json` on disk are automatically **live-reloaded** into the running TUI every 500ms.

@@ -101,7 +101,7 @@ impl AuthManager {
         let Some(secret_path) = find_secret_path(secret_arg)? else {
             bail!(
                 "No secret.json found for Normal (authenticated) mode.\n\
-                 Place your Google Cloud Console OAuth client JSON at ./secret.json (or ~/.config/yt-chat-tui/secret.json),\n\
+                 Place your Google Cloud Console OAuth client JSON at ./secret.json, next to the binary, or at ~/.config/rslive/secret.json,\n\
                  pass --secret <PATH>, or run with --innertube for zero-config read-only mode."
             );
         };
@@ -230,6 +230,17 @@ impl AuthManager {
 }
 
 fn find_secret_path(explicit: Option<&Path>) -> Result<Option<PathBuf>> {
+    let exe = crate::config::exe_dir();
+    let dirs = crate::config::candidate_config_dirs();
+    find_secret_path_with(explicit, Path::new("."), exe.as_deref(), &dirs)
+}
+
+fn find_secret_path_with(
+    explicit: Option<&Path>,
+    cwd: &Path,
+    exe_dir: Option<&Path>,
+    config_dirs: &[PathBuf],
+) -> Result<Option<PathBuf>> {
     if let Some(path) = explicit {
         if path.exists() {
             return Ok(Some(path.to_path_buf()));
@@ -237,13 +248,20 @@ fn find_secret_path(explicit: Option<&Path>) -> Result<Option<PathBuf>> {
         bail!("Credentials file not found at {}", path.display());
     }
 
-    let local = PathBuf::from("secret.json");
+    let local = cwd.join("secret.json");
     if local.exists() {
         return Ok(Some(local));
     }
 
-    if let Some(config_dir) = config_dir() {
-        let global = config_dir.join("secret.json");
+    if let Some(dir) = exe_dir {
+        let exe_secret = dir.join("secret.json");
+        if exe_secret.exists() {
+            return Ok(Some(exe_secret));
+        }
+    }
+
+    for dir in config_dirs {
+        let global = dir.join("secret.json");
         if global.exists() {
             return Ok(Some(global));
         }
@@ -262,13 +280,6 @@ fn resolve_token_path(explicit: Option<&Path>, secret_path: &Path) -> PathBuf {
         return parent.join(".token.json");
     }
     PathBuf::from(".token.json")
-}
-
-fn config_dir() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .map(|base| base.join("yt-chat-tui"))
 }
 
 async fn load_stored_token(path: &Path) -> Option<StoredToken> {
@@ -489,4 +500,47 @@ fn open_browser(url: &str) {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_secret_in_cwd_exe_dir_or_rslive_and_places_token_alongside() {
+        let root = std::env::temp_dir().join(format!("yt_chat_tui_auth_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let cwd = root.join("cwd");
+        let exe = root.join("bin");
+        let rslive = root.join("home/.config/rslive");
+        let legacy = root.join("home/.config/yt-chat-tui");
+        std::fs::create_dir_all(&cwd).unwrap();
+        std::fs::create_dir_all(&exe).unwrap();
+        std::fs::create_dir_all(&rslive).unwrap();
+        std::fs::create_dir_all(&legacy).unwrap();
+
+        let dirs = vec![rslive.clone(), legacy.clone()];
+
+        assert_eq!(find_secret_path_with(None, &cwd, Some(&exe), &dirs).unwrap(), None);
+
+        // Falls back to ~/.config/rslive/secret.json and stores .token.json there.
+        std::fs::write(rslive.join("secret.json"), "{}").unwrap();
+        let found = find_secret_path_with(None, &cwd, Some(&exe), &dirs).unwrap().unwrap();
+        assert_eq!(found, rslive.join("secret.json"));
+        assert_eq!(resolve_token_path(None, &found), rslive.join(".token.json"));
+
+        // Prefers binary directory secret.json and stores .token.json in binary directory.
+        std::fs::write(exe.join("secret.json"), "{}").unwrap();
+        let found = find_secret_path_with(None, &cwd, Some(&exe), &dirs).unwrap().unwrap();
+        assert_eq!(found, exe.join("secret.json"));
+        assert_eq!(resolve_token_path(None, &found), exe.join(".token.json"));
+
+        // Prefers CWD secret.json and stores .token.json in CWD.
+        std::fs::write(cwd.join("secret.json"), "{}").unwrap();
+        let found = find_secret_path_with(None, &cwd, Some(&exe), &dirs).unwrap().unwrap();
+        assert_eq!(found, cwd.join("secret.json"));
+        assert_eq!(resolve_token_path(None, &found), cwd.join(".token.json"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

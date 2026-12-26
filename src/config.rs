@@ -113,28 +113,81 @@ impl AppConfig {
     }
 }
 
+pub const APP_CONFIG_DIR_NAME: &str = "rslive";
+pub const LEGACY_CONFIG_DIR_NAME: &str = "yt-chat-tui";
+
 pub fn resolve_config_path(explicit: Option<&Path>) -> PathBuf {
+    let cwd = Path::new(".");
+    let exe = exe_dir();
+    let dirs = candidate_config_dirs();
+    resolve_config_path_with(explicit, cwd, exe.as_deref(), &dirs)
+}
+
+pub fn resolve_config_path_with(
+    explicit: Option<&Path>,
+    cwd: &Path,
+    exe_dir: Option<&Path>,
+    config_dirs: &[PathBuf],
+) -> PathBuf {
     if let Some(path) = explicit {
         return path.to_path_buf();
     }
 
-    let local = PathBuf::from("config.json");
-    if local.exists() || Path::new("secret.json").exists() {
+    let local = cwd.join("config.json");
+    if local.exists() || cwd.join("secret.json").exists() {
         return local;
     }
 
-    if let Some(dir) = config_dir() {
-        return dir.join("config.json");
+    if let Some(dir) = exe_dir {
+        let exe_cfg = dir.join("config.json");
+        if exe_cfg.exists() {
+            return exe_cfg;
+        }
     }
 
-    local
+    for dir in config_dirs {
+        let cfg = dir.join("config.json");
+        if cfg.exists() {
+            return cfg;
+        }
+    }
+
+    config_dirs
+        .first()
+        .map(|dir| dir.join("config.json"))
+        .unwrap_or(local)
 }
 
-fn config_dir() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .map(|base| base.join("yt-chat-tui"))
+pub fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+}
+
+pub fn candidate_config_dirs() -> Vec<PathBuf> {
+    let mut bases = Vec::new();
+    if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME")
+        && !xdg.is_empty()
+    {
+        bases.push(PathBuf::from(xdg));
+    }
+    if let Some(home) = std::env::var_os("HOME")
+        && !home.is_empty()
+    {
+        let home_cfg = PathBuf::from(home).join(".config");
+        if !bases.contains(&home_cfg) {
+            bases.push(home_cfg);
+        }
+    }
+
+    let mut dirs = Vec::with_capacity(bases.len() * 2);
+    for base in &bases {
+        dirs.push(base.join(APP_CONFIG_DIR_NAME));
+    }
+    for base in &bases {
+        dirs.push(base.join(LEGACY_CONFIG_DIR_NAME));
+    }
+    dirs
 }
 
 #[cfg(test)]
@@ -164,5 +217,57 @@ mod tests {
         assert_eq!(reloaded.ignored_users, vec!["nightbot".to_string()]);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolves_config_path_across_cwd_exe_dir_and_rslive_config_dir() {
+        let root = std::env::temp_dir().join(format!("yt_chat_tui_cfg_res_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let cwd = root.join("cwd");
+        let exe = root.join("bin");
+        let rslive = root.join("home/.config/rslive");
+        let legacy = root.join("home/.config/yt-chat-tui");
+        std::fs::create_dir_all(&cwd).unwrap();
+        std::fs::create_dir_all(&exe).unwrap();
+        std::fs::create_dir_all(&rslive).unwrap();
+        std::fs::create_dir_all(&legacy).unwrap();
+
+        let dirs = vec![rslive.clone(), legacy.clone()];
+
+        // Defaults to $HOME/.config/rslive/config.json when nothing exists yet.
+        assert_eq!(
+            resolve_config_path_with(None, &cwd, Some(&exe), &dirs),
+            rslive.join("config.json")
+        );
+
+        // Falls back to legacy config if only legacy exists.
+        std::fs::write(legacy.join("config.json"), "{}").unwrap();
+        assert_eq!(
+            resolve_config_path_with(None, &cwd, Some(&exe), &dirs),
+            legacy.join("config.json")
+        );
+
+        // Prefers rslive config over legacy config.
+        std::fs::write(rslive.join("config.json"), "{}").unwrap();
+        assert_eq!(
+            resolve_config_path_with(None, &cwd, Some(&exe), &dirs),
+            rslive.join("config.json")
+        );
+
+        // Prefers binary directory config.json over ~/.config/rslive.
+        std::fs::write(exe.join("config.json"), "{}").unwrap();
+        assert_eq!(
+            resolve_config_path_with(None, &cwd, Some(&exe), &dirs),
+            exe.join("config.json")
+        );
+
+        // Prefers CWD config.json over everything else.
+        std::fs::write(cwd.join("config.json"), "{}").unwrap();
+        assert_eq!(
+            resolve_config_path_with(None, &cwd, Some(&exe), &dirs),
+            cwd.join("config.json")
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
