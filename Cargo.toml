@@ -1,6 +1,6 @@
 [package]
-name = "yt-chat-tui"
-version = "0.1.0"
+name = "rslive"
+version = "1.1.0"
 edition = "2024"
 description = "Minimalist, Vim-keybound YouTube Live Chat TUI"
 
