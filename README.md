@@ -77,7 +77,41 @@ Optional installer overrides:
   curl -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.sh | RSLIVE_VERSION="v1.1.0" bash
   ```
 
-### Manual Release Download (Linux)
+### Quick Install (Windows PowerShell)
+
+Run the install script in **PowerShell** using `curl.exe` to download the latest Windows (`x86_64`) release, verify its SHA-256 checksum, install `rslive.exe` into `%LOCALAPPDATA%\Programs\rslive`, and add it to your User `PATH`:
+
+```powershell
+curl.exe -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.bat -o "$env:TEMP\install-rslive.bat"; if ($?) { & "$env:TEMP\install-rslive.bat"; Remove-Item "$env:TEMP\install-rslive.bat" -Force }
+```
+
+*(Uses `curl.exe` explicitly because `curl` is an alias for `Invoke-WebRequest` in Windows PowerShell 5.1.)*
+
+Or in **Command Prompt (`cmd.exe`)**:
+
+```bat
+curl.exe -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.bat -o "%TEMP%\install-rslive.bat" && "%TEMP%\install-rslive.bat" && del "%TEMP%\install-rslive.bat"
+```
+
+After installation:
+- Open a new PowerShell window (or refresh `PATH` in the current one with `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`) and run `rslive`.
+- For **Normal mode**, place your `secret.json` in one of:
+  1. `%APPDATA%\rslive\secret.json` *(recommended on Windows)*
+  2. `%USERPROFILE%\.config\rslive\secret.json`
+  3. `%LOCALAPPDATA%\Programs\rslive\secret.json` *(same folder as `rslive.exe`)*
+  4. `.\secret.json` *(current working directory)*
+
+Optional Windows installer overrides:
+- **Install to a custom directory** (also added to User `PATH`):
+  ```powershell
+  $env:INSTALL_DIR="C:\tools\rslive"; curl.exe -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.bat -o "$env:TEMP\install-rslive.bat"; if ($?) { & "$env:TEMP\install-rslive.bat"; Remove-Item "$env:TEMP\install-rslive.bat" -Force }
+  ```
+- **Install a specific release version**:
+  ```powershell
+  $env:RSLIVE_VERSION="v1.2.0"; curl.exe -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.bat -o "$env:TEMP\install-rslive.bat"; if ($?) { & "$env:TEMP\install-rslive.bat"; Remove-Item "$env:TEMP\install-rslive.bat" -Force }
+  ```
+
+### Manual Release Download (Linux & Windows)
 
 Download the artifact for your system from the [Releases](https://github.com/dtg-lucifer/yt-rschat/releases) page:
 
@@ -90,6 +124,10 @@ Download the artifact for your system from the [Releases](https://github.com/dtg
   tar -xzf rslive-v*-linux-*.tar.gz
   sudo install -m 0755 rslive /usr/bin/rslive
   ```
+- **Windows (`x86_64`, `.zip`):**
+  1. Download `rslive-v*-windows-x86_64.zip` from [Releases](https://github.com/dtg-lucifer/yt-rschat/releases).
+  2. Extract `rslive.exe` into a folder on your `PATH` (or run `.\rslive.exe` directly from PowerShell / Windows Terminal).
+  3. For Normal mode, place `secret.json` in `%APPDATA%\rslive\secret.json` (recommended), `%USERPROFILE%\.config\rslive\secret.json`, next to `rslive.exe`, or in your current directory (`.\secret.json`). `.token.json` is saved in the same folder as `secret.json`.
 
 ### Build from source
 
@@ -133,13 +171,19 @@ For **Normal mode** (sending replies, deleting/moderating messages, auto-detecti
    - Open **Clients** (or **APIs & Services → Credentials → + Create Credentials → OAuth client ID**).
    - Set **Application type** to **Desktop app**.
    - Name it (e.g. `rslive-desktop`) → **Create**.
-   - Click **Download JSON** and save it as `secret.json` in `~/.config/rslive/secret.json` (or `./secret.json`, or in the same directory as the `rslive` binary):
-     ```bash
-     mkdir -p ~/.config/rslive
-     mv ~/Downloads/client_secret_*.json ~/.config/rslive/secret.json
-     ```
+   - Click **Download JSON** and save it as `secret.json`:
+     - **Linux**: `~/.config/rslive/secret.json` (or `./secret.json`, or in the same directory as the `rslive` binary):
+       ```bash
+       mkdir -p ~/.config/rslive
+       mv ~/Downloads/client_secret_*.json ~/.config/rslive/secret.json
+       ```
+     - **Windows**: `%APPDATA%\rslive\secret.json` (or `%USERPROFILE%\.config\rslive\secret.json`, `./secret.json`, or the same folder as `rslive.exe`):
+       ```powershell
+       New-Item -ItemType Directory -Force -Path "$env:APPDATA\rslive" | Out-Null
+       Move-Item "$env:USERPROFILE\Downloads\client_secret_*.json" "$env:APPDATA\rslive\secret.json"
+       ```
 
-On your first Normal-mode launch, `rslive` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions) in the same directory as `secret.json`. Both `secret.json` and `.token.json` are gitignored.
+On your first Normal-mode launch, `rslive` opens your browser once for Google sign-in and caches the refresh token in `.token.json` (`0600` permissions on Unix) in the same directory as `secret.json`. Both `secret.json` and `.token.json` are gitignored.
 
 *(Note: If you put `{"api_key": "YOUR_KEY"}` in `secret.json` instead of OAuth, reading works without a browser login, while sending/deleting/banning remain disabled because YouTube requires OAuth for write actions.)*
 
@@ -178,9 +222,9 @@ Accepted `--url` inputs: `watch?v=...`, `youtu.be/...`, `/live/...`, `/shorts/..
 | Flag | Description |
 | --- | --- |
 | `-u, --url <URL>` | YouTube live stream URL or 11-char video ID |
-| `-s, --secret <PATH>` | Path to Google Cloud `secret.json` (defaults to `./secret.json`, `<binary-dir>/secret.json`, or `$HOME/.config/rslive/secret.json`) |
+| `-s, --secret <PATH>` | Path to Google Cloud `secret.json` (defaults to `./secret.json`, `<binary-dir>/secret.json`, `$HOME/.config/rslive/secret.json`, or `%APPDATA%\rslive\secret.json` on Windows) |
 | `-t, --token <PATH>` | Path to cached OAuth token JSON (defaults to `.token.json` in the same directory as `secret.json`) |
-| `-c, --config <PATH>` | Path to persistent `config.json` (Normal mode; defaults to `./config.json`, `<binary-dir>/config.json`, or `$HOME/.config/rslive/config.json`) |
+| `-c, --config <PATH>` | Path to persistent `config.json` (Normal mode; defaults to `./config.json`, `<binary-dir>/config.json`, `$HOME/.config/rslive/config.json`, or `%APPDATA%\rslive\config.json` on Windows) |
 | `--innertube` | Zero-config read-only InnerTube mode (disables all streamer/auth tools) |
 | `--history <N>` | Max retained chat messages in memory (default & cap: `200`) |
 | `--mention <NAME>` | *(Normal mode)* Highlight & toast messages mentioning these handles/names |

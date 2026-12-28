@@ -179,6 +179,24 @@ pub fn candidate_config_dirs() -> Vec<PathBuf> {
             bases.push(home_cfg);
         }
     }
+    #[cfg(windows)]
+    if let Some(appdata) = std::env::var_os("APPDATA")
+        && !appdata.is_empty()
+    {
+        let appdata_dir = PathBuf::from(appdata);
+        if !bases.contains(&appdata_dir) {
+            bases.push(appdata_dir);
+        }
+    }
+    #[cfg(windows)]
+    if let Some(profile) = std::env::var_os("USERPROFILE")
+        && !profile.is_empty()
+    {
+        let profile_cfg = PathBuf::from(profile).join(".config");
+        if !bases.contains(&profile_cfg) {
+            bases.push(profile_cfg);
+        }
+    }
 
     let mut dirs = Vec::with_capacity(bases.len() * 2);
     for base in &bases {
