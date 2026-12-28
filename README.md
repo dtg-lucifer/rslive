@@ -6,6 +6,14 @@ Designed for streamers and terminal power users who want a clean, clutter-free l
 
 ---
 
+## Screenshots
+
+| Live Chat View | Settings Popup (`?`) |
+| --- | --- |
+| ![rslive live chat view](screenshots/2026-12-28%2017-40-25_satty.png) | ![rslive settings popup](screenshots/2026-12-28%2017-40-36_satty.png) |
+
+---
+
 ## Live Chat Format & Visuals
 
 Messages render on a fully transparent terminal canvas (`Color::Reset`) using a clean `TIMESTAMP @USERNAME ➝ MESSAGE` layout in **12-hour** local time:
