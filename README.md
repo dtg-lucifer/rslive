@@ -3,6 +3,8 @@
 A minimalist, transparent, Vim-keybound **YouTube Live Chat TUI** built in Rust (`ratatui` + `tokio`). Available for
 both **Linux** and **Windows** (PowerShell / Windows Terminal).
 
+> MacOS support is not officially tested, but it should work in iTerm2 / Terminal.app with `brew install rust` and `cargo build --release`.
+
 Designed for streamers and terminal power users who want a clean, clutter-free live chat overlay that sits comfortably in a transparent terminal window—with **Space** to pause/resume scrolling, full Vim navigation, live moderation/replies, mention toasts, and a strict **200-message** in-memory cap.
 
 ---
@@ -104,7 +106,7 @@ Other downloader options (if you prefer):
   curl.exe -fsSL https://raw.githubusercontent.com/dtg-lucifer/yt-rschat/master/install.bat -o "%TEMP%\install-rslive.bat" && "%TEMP%\install-rslive.bat" && del "%TEMP%\install-rslive.bat"
   ```
 
-*(Note: `rslive` is not published on `winget` yet; if you want standalone GNU `wget` on Windows, you can install it with `winget install JernejSimoncic.Wget`.)*
+_(Note: `rslive` is not published on `winget` yet; if you want standalone GNU `wget` on Windows, you can install it with `winget install JernejSimoncic.Wget`.)_
 
 After installation:
 
