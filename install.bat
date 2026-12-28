@@ -78,17 +78,15 @@ call :show_help
 exit /b 1
 
 :after_args
-where curl.exe >nul 2>nul
-if errorlevel 1 (
-  echo Error: required command 'curl.exe' not found in PATH. >&2
-  exit /b 1
-)
-
 where powershell.exe >nul 2>nul
 if errorlevel 1 (
   echo Error: required command 'powershell.exe' not found in PATH. >&2
   exit /b 1
 )
+
+set "HAS_CURL=0"
+where curl.exe >nul 2>nul
+if not errorlevel 1 set "HAS_CURL=1"
 
 set "ARCH=%PROCESSOR_ARCHITECTURE%"
 if defined PROCESSOR_ARCHITEW6432 set "ARCH=%PROCESSOR_ARCHITEW6432%"
@@ -98,7 +96,12 @@ if /i not "%ARCH%"=="AMD64" if /i not "%ARCH%"=="ARM64" (
 )
 
 if /i "%VERSION%"=="latest" (
-  for /f "delims=" %%U in ('curl.exe -fsSL -o NUL -w "%%{url_effective}" "https://github.com/%REPO%/releases/latest"') do set "EFFECTIVE_URL=%%U"
+  set "LATEST_URL=https://github.com/%REPO%/releases/latest"
+  if "%HAS_CURL%"=="1" (
+    for /f "delims=" %%U in ('curl.exe -fsSL -o NUL -w "%%{url_effective}" "!LATEST_URL!"') do set "EFFECTIVE_URL=%%U"
+  ) else (
+    for /f "delims=" %%U in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $req = [Net.HttpWebRequest]::Create($env:LATEST_URL); $req.AllowAutoRedirect = $true; $resp = $req.GetResponse(); $u = $resp.ResponseUri.AbsoluteUri; $resp.Close(); Write-Output $u"') do set "EFFECTIVE_URL=%%U"
+  )
   if not defined EFFECTIVE_URL (
     echo Error: failed to query latest release from https://github.com/%REPO%/releases. >&2
     exit /b 1
@@ -131,15 +134,30 @@ if errorlevel 1 (
 )
 
 echo Downloading rslive %TAG% (windows-x86_64)...
-curl.exe -fL --progress-bar "%ARCHIVE_URL%" -o "%TMP_DIR%\%ARCHIVE%"
+if "%HAS_CURL%"=="1" (
+  curl.exe -fL --progress-bar "%ARCHIVE_URL%" -o "%TMP_DIR%\%ARCHIVE%"
+) else (
+  set "DL_URL=%ARCHIVE_URL%"
+  set "DL_OUT=%TMP_DIR%\%ARCHIVE%"
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri $env:DL_URL -OutFile $env:DL_OUT"
+)
 if errorlevel 1 (
   echo Error: failed to download %ARCHIVE_URL%. >&2
   rmdir /s /q "%TMP_DIR%" >nul 2>nul
   exit /b 1
 )
 
-curl.exe -fsSL "%CHECKSUM_URL%" -o "%TMP_DIR%\SHA256SUMS.txt" >nul 2>nul
-if not errorlevel 1 (
+set "SUMS_OK=0"
+if "%HAS_CURL%"=="1" (
+  curl.exe -fsSL "%CHECKSUM_URL%" -o "%TMP_DIR%\SHA256SUMS.txt" >nul 2>nul
+  if not errorlevel 1 set "SUMS_OK=1"
+) else (
+  set "DL_URL=%CHECKSUM_URL%"
+  set "DL_OUT=%TMP_DIR%\SHA256SUMS.txt"
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri $env:DL_URL -OutFile $env:DL_OUT" >nul 2>nul
+  if not errorlevel 1 set "SUMS_OK=1"
+)
+if "%SUMS_OK%"=="1" (
   set "SUMS_FILE=%TMP_DIR%\SHA256SUMS.txt"
   set "ARCHIVE_NAME=%ARCHIVE%"
   set "ARCHIVE_PATH=%TMP_DIR%\%ARCHIVE%"
